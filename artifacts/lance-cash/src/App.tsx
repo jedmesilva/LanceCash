@@ -75,7 +75,7 @@ function apiErrorMessage(error: unknown, fallback: string): string {
 
 function LoadingView() {
   return (
-    <main className="lc-app" aria-label="Carregando leilões" aria-busy="true">
+    <main className="lc-app" aria-label="Carregando disputas" aria-busy="true">
       <header className="lc-header">
         <div className="lc-brand"><LogoMark /> Lance Cash</div>
         <div className="lc-actions">
@@ -215,7 +215,7 @@ const AuctionCountdown = memo(function AuctionCountdown({
             key="ended"
             className="lc-ring-icon"
             role="img"
-            aria-label="Leilão encerrado"
+            aria-label="Disputa encerrada"
             initial={{ opacity: 0, scale: 0.72 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.72 }}
@@ -229,7 +229,7 @@ const AuctionCountdown = memo(function AuctionCountdown({
             key="upcoming"
             className="lc-ring-icon"
             role="img"
-            aria-label="Leilão agendado"
+            aria-label="Disputa agendada"
             initial={{ opacity: 0, scale: 0.72 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.72 }}
@@ -243,7 +243,7 @@ const AuctionCountdown = memo(function AuctionCountdown({
             key="open"
             className="lc-ring-icon"
             role="status"
-            aria-label="Leilão aberto, aguardando o primeiro lance"
+            aria-label="Disputa aberta, aguardando o primeiro lance"
             initial={{ opacity: 0, scale: 0.72 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.72 }}
@@ -923,7 +923,7 @@ function LanceCash() {
     } catch {
       failedAuctionPageRequestsRef.current.add(requestKey);
       if (auctionNavigationRef.current === direction) auctionNavigationRef.current = null;
-      showToast('Não foi possível carregar mais leilões. Tente novamente.');
+      showToast('Não foi possível carregar mais disputas. Tente novamente.');
     } finally {
       auctionPageLoadingRef.current.delete(requestKey);
       setLoadingAuctionPages((current) => current.scope !== auctionScope
@@ -1325,10 +1325,10 @@ function LanceCash() {
     : stateSyncFailed ? 'Falha ao atualizar o estado HTTP; WebSocket ainda conectado'
       : !realtimeConnected ? 'Atualização em tempo real atrasada; sincronização HTTP ativa'
         : visibleAuction.status === 'live' ? visibleAuction.bidCount === 0
-          ? 'Leilão aberto; o primeiro lance pode ser dado agora'
-          : 'Leilão ao vivo; servidor conectado'
-          : visibleAuction.status === 'ended' ? 'Leilão encerrado; servidor conectado'
-            : 'Leilão em breve; servidor conectado';
+          ? 'Disputa aberta; o primeiro lance pode ser dado agora'
+          : 'Disputa ao vivo; servidor conectado'
+          : visibleAuction.status === 'ended' ? 'Disputa encerrada; servidor conectado'
+            : 'Disputa em breve; servidor conectado';
   const currentLeaderIsUser = currentAuction?.leader === 'Você';
   const currentIsEnded = currentAuction?.status === 'ended';
   const isVisibleCurrent = visibleIndex === currentIndex;
@@ -1338,9 +1338,9 @@ function LanceCash() {
     verificationTarget.deadlineAt === currentAuction.deadlineAt,
   );
   const showSecondaryAction = !isVisibleCurrent;
-  const secondaryActionLabel = currentAuction.status === 'live' ? 'Voltar ao leilão ao vivo'
-      : currentAuction.status === 'ended' ? 'Voltar ao leilão mais recente'
-        : 'Ir para o leilão atual';
+  const secondaryActionLabel = currentAuction.status === 'live' ? 'Voltar à disputa ao vivo'
+      : currentAuction.status === 'ended' ? 'Voltar à disputa mais recente'
+        : 'Ir para a disputa atual';
   const buttonDisabled = !isVisibleCurrent ||
     currentAuction.status !== 'live' ||
     bidMutation.isPending ||
@@ -1401,20 +1401,20 @@ function LanceCash() {
         </div>
       </header>
 
-      <nav className="lc-pager" aria-label="Navegar entre leilões">
-        <button className="lc-pager-button" type="button" aria-label="Leilão anterior" aria-busy={isLoadingPreviousAuctions} disabled={!hasPrevious && !hasMorePreviousAuctions} onClick={() => navigateAuctionPage('previous')} data-testid="button-previous-auction">
+      <nav className="lc-pager" aria-label="Navegar entre disputas">
+        <button className="lc-pager-button" type="button" aria-label="Disputa anterior" aria-busy={isLoadingPreviousAuctions} disabled={!hasPrevious && !hasMorePreviousAuctions} onClick={() => navigateAuctionPage('previous')} data-testid="button-previous-auction">
           {isLoadingPreviousAuctions ? <Loader2 className="lc-sync-spinner" size={18} aria-hidden="true" /> : <ChevronLeft size={20} strokeWidth={3} />}
         </button>
         <div className="lc-pager-caption">
           <span className="lc-pager-caption-line">
-            <b data-testid="text-auction-position">Leilão #{NUMBER.format(visibleAuction.id)}</b>
+            <b data-testid="text-auction-position">Disputa #{NUMBER.format(visibleAuction.id)}</b>
             <span className={`lc-sync-label ${statusTone}`} role="status" aria-label={statusDescription}>
               <i aria-hidden="true" />
               {statusLabel}
             </span>
           </span>
         </div>
-        <button className="lc-pager-button" type="button" aria-label="Próximo leilão" aria-busy={isLoadingNextAuctions} disabled={!hasNext && !hasMoreNextAuctions} onClick={() => navigateAuctionPage('next')} data-testid="button-next-auction">
+        <button className="lc-pager-button" type="button" aria-label="Próxima disputa" aria-busy={isLoadingNextAuctions} disabled={!hasNext && !hasMoreNextAuctions} onClick={() => navigateAuctionPage('next')} data-testid="button-next-auction">
           {isLoadingNextAuctions ? <Loader2 className="lc-sync-spinner" size={18} aria-hidden="true" /> : <ChevronRight size={20} strokeWidth={3} />}
         </button>
       </nav>
@@ -1423,7 +1423,7 @@ function LanceCash() {
         className="lc-slides"
         ref={slidesRef}
         tabIndex={0}
-        aria-label="Leilões, deslize para os lados"
+        aria-label="Disputas, deslize para os lados"
         onScroll={() => {
           if (scrollFrame.current !== null) window.cancelAnimationFrame(scrollFrame.current);
           scrollFrame.current = window.requestAnimationFrame(syncVisible);
@@ -1466,7 +1466,7 @@ function LanceCash() {
             : ended
               ? auction.bidCount > 0 && auction.leader
                 ? `Lance vencedor #${NUMBER.format(auction.bidCount)}`
-                : 'Leilão encerrado'
+                : 'Disputa encerrada'
               : isOpenForFirstBid
                 ? 'Lance inicial'
                 : `Lance atual #${NUMBER.format(auction.bidCount)}`;
@@ -1487,7 +1487,7 @@ function LanceCash() {
           return (
             <section
               className="lc-slide"
-              aria-label={`Leilão #${auction.id}`}
+              aria-label={`Disputa #${auction.id}`}
               key={auction.id}
               data-testid={`section-auction-${auction.id}`}
             >
@@ -1495,7 +1495,7 @@ function LanceCash() {
                 <h1 className="lc-prize" aria-label={`Prêmio de ${BRL2.format(auction.prize)} em dinheiro`}>
                   <small>R$</small>{prizeFormatted.slice(0, -3)}<small className="decimal">{prizeFormatted.slice(-3)}</small>
                 </h1>
-                <section className={`lc-current${ended ? ' is-ended' : ''}${upcoming ? ' is-upcoming' : ''}${isOpenForFirstBid ? ' is-open' : ''}${isLiveOther ? ' is-live' : ''}${mine && !upcoming ? ' is-mine' : ''}${isCurrentLiveAuction && isStateUnverified ? ' is-stale' : ''}${isIncomingBidVisible ? ' is-new-bid' : ''}`} aria-label={isOpenForFirstBid ? 'Leilão aberto' : 'Lance atual'} aria-busy={isCurrentLiveAuction && isStateUnverified} data-testid={`status-auction-${auction.id}`}>
+                <section className={`lc-current${ended ? ' is-ended' : ''}${upcoming ? ' is-upcoming' : ''}${isOpenForFirstBid ? ' is-open' : ''}${isLiveOther ? ' is-live' : ''}${mine && !upcoming ? ' is-mine' : ''}${isCurrentLiveAuction && isStateUnverified ? ' is-stale' : ''}${isIncomingBidVisible ? ' is-new-bid' : ''}`} aria-label={isOpenForFirstBid ? 'Disputa aberta' : 'Lance atual'} aria-busy={isCurrentLiveAuction && isStateUnverified} data-testid={`status-auction-${auction.id}`}>
                   <AuctionCountdown
                     auctionId={auction.id}
                     status={auction.status}
@@ -1554,7 +1554,7 @@ function LanceCash() {
                     <div className="lc-sync-overlay" role="status" aria-live="polite">
                       <Loader2 className="lc-sync-spinner" size={19} strokeWidth={2.5} aria-hidden="true" />
                       <span className="lc-sync-overlay-copy">
-                        <b>{serverConnectionLost ? 'Reconectando ao servidor…' : 'Sincronizando leilão…'}</b>
+                        <b>{serverConnectionLost ? 'Reconectando ao servidor…' : 'Sincronizando disputa…'}</b>
                         <small>{serverConnectionLost
                           ? 'Cronômetro e lances pausados até a conexão voltar.'
                           : 'Lances pausados enquanto confirmamos os dados.'}</small>
@@ -1602,7 +1602,7 @@ function LanceCash() {
                                   ? 'Os lances aparecem aqui quando a disputa começar'
                                   : emptyBidMode === 'open'
                                     ? 'Os lances aparecem aqui em tempo real'
-                                    : 'Este leilão foi encerrado sem lances'}
+                                    : 'Esta disputa foi encerrada sem lances'}
                               </small>
                             </motion.div>
                           </AnimatePresence>
@@ -1641,7 +1641,7 @@ function LanceCash() {
                         <li className="lc-bid-row is-footer">Carregando lances…</li>
                       )}
                       {orderedBids.length > 0 && orderedBids.length >= auction.bidCount && (
-                        <li className="lc-bid-row is-footer">Início do leilão</li>
+                        <li className="lc-bid-row is-footer">Início da disputa</li>
                       )}
                       <li
                         className="lc-history-sentinel"
@@ -1697,7 +1697,7 @@ function LanceCash() {
       <dialog className="lc-dialog" ref={purchaseDialogRef} aria-labelledby="purchase-title" onClick={(event) => { if (event.target === purchaseDialogRef.current) purchaseDialogRef.current?.close(); }}>
         <div className="lc-dialog-content">
           <div className="lc-dialog-heading">
-            <div><h2 id="purchase-title">Comprar lances</h2><p>{state.balance ? 'Obtenha lances para disputar prêmios nos leilões.' : 'Seu saldo acabou. Escolha um pacote para continuar.'}</p></div>
+            <div><h2 id="purchase-title">Comprar lances</h2><p>{state.balance ? 'Obtenha lances para disputar prêmios nas disputas.' : 'Seu saldo acabou. Escolha um pacote para continuar.'}</p></div>
             <button className="lc-close" type="button" aria-label="Fechar" onClick={() => purchaseDialogRef.current?.close()} data-testid="button-close-purchase"><X size={16} strokeWidth={3} /></button>
           </div>
           <div className="lc-package-list">
@@ -1789,7 +1789,7 @@ function LanceCash() {
                   return (
                     <li className="lc-prize-row" key={prize.auctionId} data-testid={`row-prize-${prize.auctionId}`}>
                       <span className="lc-icon-disc"><TrophyMark size={20} /></span>
-                      <span className="lc-user-copy"><b>Leilão #{prize.auctionId}</b><small>{dateLabel}</small></span>
+                      <span className="lc-user-copy"><b>Disputa #{prize.auctionId}</b><small>{dateLabel}</small></span>
                       <span className="lc-won-value">
                         <b>{BRL2.format(prize.prize)}</b>
                         {prize.redeemed
