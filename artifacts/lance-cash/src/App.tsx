@@ -1846,10 +1846,10 @@ function LanceCash() {
           <div className="lc-dialog-heading">
             <div>
               <h2 id="auth-title">{authMode === 'in' ? 'Entrar' : 'Criar conta'}</h2>
+              <p>Entre ou crie sua conta para dar lances e disputar os prêmios.</p>
             </div>
             <button className="lc-close" type="button" aria-label="Fechar" onClick={() => authDialogRef.current?.close()} data-testid="button-close-auth"><X size={16} strokeWidth={3} /></button>
           </div>
-          <p className="lc-auth-intro">Entre ou crie sua conta para dar lances e disputar os prêmios.</p>
           <form className="lc-auth-form" noValidate onSubmit={submitAuth}>
             {authMode === 'up' && (
               <div className="lc-field">
