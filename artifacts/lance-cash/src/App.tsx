@@ -443,6 +443,24 @@ function LanceCash() {
     : state?.auctionPagination?.hasNext ?? false;
   const currentIndex = Math.max(0, auctions.findIndex((auction) => auction.id === state?.currentAuctionId));
   const currentAuction = auctions[currentIndex];
+  const [isCurrentAuctionLow, setIsCurrentAuctionLow] = useState(false);
+  const currentAuctionDeadlineAt = currentAuction?.status === 'live' ? currentAuction.deadlineAt : null;
+  useEffect(() => {
+    if (!currentAuctionDeadlineAt || isStateUnverified) {
+      setIsCurrentAuctionLow(false);
+      return;
+    }
+    const check = () => {
+      const remaining = Date.parse(currentAuctionDeadlineAt) - (Date.now() + serverOffsetRef.current);
+      const isLowNow = remaining > 0 && remaining < 5_000;
+      setIsCurrentAuctionLow(isLowNow);
+      return remaining;
+    };
+    const remaining = check();
+    if (remaining <= 0 || remaining < 5_000) return;
+    const timer = window.setTimeout(check, remaining - 4_950);
+    return () => window.clearTimeout(timer);
+  }, [currentAuctionDeadlineAt, isStateUnverified]);
   useEffect(() => {
     if (!verificationTarget || !state) return;
     const checkedAuction = state.auctions.find((auction) => auction.id === verificationTarget.auctionId);
@@ -1290,6 +1308,35 @@ function LanceCash() {
     isAwaitingVerification ||
     isStateUnverified ||
     isAuthenticated && (!hasAccountData || currentLeaderIsUser);
+  const visibleIsUpcoming = visibleAuction.status === 'upcoming';
+  const visibleIsEnded = visibleAuction.status === 'ended';
+  const footerUrgent = isVisibleCurrent
+    && !isStateUnverified
+    && !isAwaitingVerification
+    && !currentIsEnded
+    && currentAuction.bidCount > 0
+    && !currentLeaderIsUser
+    && isCurrentAuctionLow;
+  const footerPrompt = isVisibleCurrent
+    ? isStateUnverified && currentAuction.status === 'live'
+      ? serverConnectionLost ? 'Reconectando ao servidor; lances pausados…' : 'Sincronizando estado; lances pausados…'
+      : isAwaitingVerification ? 'Confirmando o resultado da disputa…'
+        : currentIsEnded
+          ? currentLeaderIsUser ? 'Parabéns! Você venceu esta disputa' : 'Esta disputa já foi encerrada'
+          : currentAuction.bidCount === 0
+            ? 'Dê o primeiro lance para iniciar a disputa'
+            : currentLeaderIsUser
+              ? isCurrentAuctionLow ? 'Você está na liderança! Falta pouco para vencer' : 'Você está na liderança — aguarde o tempo zerar'
+              : isCurrentAuctionLow
+                ? 'Última chance, dê um lance agora'
+                : currentAuction.usedBids > 0
+                  ? 'Dê um lance agora para retomar a liderança'
+                  : 'Dê um lance agora para assumir a liderança'
+    : visibleIsUpcoming || visibleIndex > currentIndex
+      ? 'A disputa começa quando a anterior se encerrar'
+      : visibleIsEnded && visibleAuction.leader === 'Você'
+        ? 'Parabéns! Você venceu esta disputa'
+        : 'Esta disputa já foi encerrada';
   return (
     <main className="lc-app">
       <header className="lc-header">
@@ -1389,12 +1436,13 @@ function LanceCash() {
             : isVerifyingAuction
               ? 'O servidor ainda está confirmando o resultado'
               : connectionNotice ?? (upcoming
-                ? 'Começa quando o leilão anterior encerrar'
+                ? 'Aguardando a disputa começar'
                 : isOpenForFirstBid
-                  ? 'Dê o primeiro lance para iniciar a disputa'
+                  ? 'O primeiro lance abre a disputa'
                   : ended
-                    ? mine ? `Você levou os ${BRL2.format(auction.prize)}` : `Levou os ${BRL2.format(auction.prize)}`
-                    : mine ? 'Ao zerar, você leva o prêmio' : 'Ao zerar, quem deu o último lance leva o prêmio');
+                    ? mine ? `Você levou ${BRL2.format(auction.prize)}` : `Levou ${BRL2.format(auction.prize)}`
+                    : `Levando ${BRL2.format(auction.prize)}`);
+          const isLiveOther = isActive && !isOpenForFirstBid && !mine;
           const showEmptyBids = upcoming || (orderedBids.length === 0 && auction.bidCount === 0 && !historyBusy);
           const emptyBidMode = upcoming ? 'upcoming' : isOpenForFirstBid ? 'open' : 'ended';
           return (
@@ -1408,7 +1456,7 @@ function LanceCash() {
                 <h1 className="lc-prize" aria-label={`Prêmio de ${BRL2.format(auction.prize)} em dinheiro`}>
                   <small>R$</small>{prizeFormatted.slice(0, -3)}<small className="decimal">{prizeFormatted.slice(-3)}</small>
                 </h1>
-                <section className={`lc-current${ended ? ' is-ended' : ''}${isOpenForFirstBid ? ' is-open' : ''}${mine && !upcoming ? ' is-mine' : ''}${isCurrentLiveAuction && isStateUnverified ? ' is-stale' : ''}${isIncomingBidVisible ? ' is-new-bid' : ''}`} aria-label={isOpenForFirstBid ? 'Leilão aberto' : 'Lance atual'} aria-busy={isCurrentLiveAuction && isStateUnverified} data-testid={`status-auction-${auction.id}`}>
+                <section className={`lc-current${ended ? ' is-ended' : ''}${upcoming ? ' is-upcoming' : ''}${isOpenForFirstBid ? ' is-open' : ''}${isLiveOther ? ' is-live' : ''}${mine && !upcoming ? ' is-mine' : ''}${isCurrentLiveAuction && isStateUnverified ? ' is-stale' : ''}${isIncomingBidVisible ? ' is-new-bid' : ''}`} aria-label={isOpenForFirstBid ? 'Leilão aberto' : 'Lance atual'} aria-busy={isCurrentLiveAuction && isStateUnverified} data-testid={`status-auction-${auction.id}`}>
                   <AuctionCountdown
                     auctionId={auction.id}
                     status={auction.status}
@@ -1475,7 +1523,7 @@ function LanceCash() {
                     </div>
                   )}
                 </section>
-                <h2 className="lc-section-title">Todos os lances <span>{upcoming ? '' : NUMBER.format(auction.bidCount)}</span></h2>
+                <h2 className="lc-section-title">Lances <span>{upcoming ? '' : NUMBER.format(auction.bidCount)}</span></h2>
                 <ol
                   className="lc-bid-list"
                   aria-label="Lances do mais recente ao mais antigo"
@@ -1486,50 +1534,61 @@ function LanceCash() {
                 >
                   {showEmptyBids
                     ? (
-                      <li
-                        className={`lc-bid-empty is-${emptyBidMode}`}
-                        data-testid={`empty-bids-${auction.id}`}
-                      >
-                        <span className="lc-bid-empty-icon" aria-hidden="true">
+                      <>
+                        <li
+                          className={`lc-bid-row lc-bid-empty-row is-${emptyBidMode}`}
+                          data-testid={`empty-bids-${auction.id}`}
+                        >
+                          <span className="lc-bid-empty-avatar" aria-hidden="true">
+                            <Gavel size={16} strokeWidth={2.2} />
+                          </span>
                           <AnimatePresence initial={false} mode="wait">
-                            <motion.span
+                            <motion.div
                               key={emptyBidMode}
-                              className="lc-bid-empty-icon-glyph"
-                              initial={{ opacity: 0, scale: 0.72 }}
-                              animate={{ opacity: 1, scale: 1 }}
-                              exit={{ opacity: 0, scale: 0.72 }}
+                              className="lc-bid-meta"
+                              initial={{ opacity: 0, y: 4 }}
+                              animate={{ opacity: 1, y: 0 }}
+                              exit={{ opacity: 0, y: -4 }}
                               transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
                             >
-                              {emptyBidMode === 'upcoming' ? <Clock size={18} strokeWidth={2.2} /> : <Gavel size={18} strokeWidth={2.2} />}
-                            </motion.span>
+                              <b>
+                                {emptyBidMode === 'upcoming'
+                                  ? 'Nenhum lance ainda'
+                                  : emptyBidMode === 'open'
+                                    ? 'Aguardando o primeiro lance'
+                                    : 'Nenhum lance registrado'}
+                              </b>
+                              <small>
+                                {emptyBidMode === 'upcoming'
+                                  ? 'Os lances aparecem aqui quando a disputa começar'
+                                  : emptyBidMode === 'open'
+                                    ? 'Os lances aparecem aqui em tempo real'
+                                    : 'Este leilão foi encerrado sem lances'}
+                              </small>
+                            </motion.div>
                           </AnimatePresence>
-                        </span>
-                        <AnimatePresence initial={false} mode="wait">
-                          <motion.div
-                            key={emptyBidMode}
-                            className="lc-bid-empty-text"
-                            initial={{ opacity: 0, y: 4 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            exit={{ opacity: 0, y: -4 }}
-                            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-                          >
-                            <b className="lc-bid-empty-title">
-                              {emptyBidMode === 'upcoming'
-                                ? 'Os lances aparecem aqui'
-                                : emptyBidMode === 'open'
-                                  ? 'Aguardando o primeiro lance'
-                                  : 'Nenhum lance registrado'}
-                            </b>
-                            <p className="lc-bid-empty-copy">
-                              {emptyBidMode === 'upcoming'
-                                ? 'Assim que este leilão começar, cada lance entra na lista.'
-                                : emptyBidMode === 'open'
-                                  ? 'Os lances aparecem aqui em tempo real assim que a disputa começar.'
-                                  : 'Este leilão foi encerrado sem lances.'}
-                            </p>
-                          </motion.div>
-                        </AnimatePresence>
-                      </li>
+                        </li>
+                        {emptyBidMode !== 'ended' && (
+                          <>
+                            <li className="lc-bid-row lc-bid-ghost is-first" aria-hidden="true">
+                              <span className="lc-bid-ghost-avatar" />
+                              <span className="lc-bid-ghost-copy">
+                                <span className="lc-bid-ghost-line is-name" />
+                                <span className="lc-bid-ghost-line is-sub" />
+                              </span>
+                              <span className="lc-bid-ghost-line is-time" />
+                            </li>
+                            <li className="lc-bid-row lc-bid-ghost is-second" aria-hidden="true">
+                              <span className="lc-bid-ghost-avatar" />
+                              <span className="lc-bid-ghost-copy">
+                                <span className="lc-bid-ghost-line is-name" />
+                                <span className="lc-bid-ghost-line is-sub" />
+                              </span>
+                              <span className="lc-bid-ghost-line is-time" />
+                            </li>
+                          </>
+                        )}
+                      </>
                     )
                     : <>
                       {orderedBids.map((bid) => (
@@ -1562,14 +1621,19 @@ function LanceCash() {
       </div>
 
       <footer className="lc-footer">
-        <p>
-          {isVisibleCurrent
-            ? isStateUnverified && currentAuction.status === 'live'
-              ? serverConnectionLost ? 'Reconectando ao servidor; lances temporariamente pausados…' : 'Sincronizando estado; lances temporariamente pausados…'
-              : isAwaitingVerification ? 'Aguardando confirmação do resultado pelo servidor…'
-              : currentIsEnded ? 'Este leilão terminou' : currentAuction.usedBids ? `Você deu ${NUMBER.format(currentAuction.usedBids)} ${currentAuction.usedBids > 1 ? 'lances' : 'lance'} neste leilão` : 'Cada lance reinicia o tempo em 15 s'
-            : visibleIndex === currentIndex + 1 && currentIsEnded ? 'Este leilão ainda não começou'
-              : visibleIndex < currentIndex ? 'Este leilão terminou' : 'Este leilão ainda não começou'}
+        <p className={footerUrgent ? 'is-urgent' : undefined}>
+          <AnimatePresence initial={false} mode="wait">
+            <motion.span
+              className="lc-footer-prompt"
+              key={footerPrompt}
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+            >
+              {footerPrompt}
+            </motion.span>
+          </AnimatePresence>
         </p>
         <button className="lc-cta" type="button" onClick={() => void placeBid()} disabled={buttonDisabled} aria-busy={bidMutation.isPending || isVisibleCurrent && isStateUnverified} data-testid="button-place-bid">
           {isVisibleCurrent && isStateUnverified
