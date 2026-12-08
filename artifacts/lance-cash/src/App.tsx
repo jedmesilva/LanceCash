@@ -404,7 +404,8 @@ function LanceCash() {
   const stateQuery = useGetLanceCashState({
     query: {
       refetchInterval: (query) => {
-        if (!verificationTarget) return realtimeConnected ? 15_000 : 3_000;
+        if (realtimeConnected && !verificationTarget) return false;
+        if (!verificationTarget) return 30_000;
         return query.state.status === 'error' ? 5_000 : 3_000;
       },
     },
