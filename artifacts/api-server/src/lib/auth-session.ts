@@ -2,17 +2,20 @@ import { createHmac, randomBytes } from "node:crypto";
 import { and, eq, gt } from "drizzle-orm";
 import type { Request, RequestHandler, Response } from "express";
 import { db, userSessionsTable } from "@workspace/db";
+import {
+  isMemoryMode,
+  memoryCreateSession,
+  memoryDeleteSession,
+  memoryGetSession,
+} from "./memory-store";
 
 const cookieName = "lance_cash_session";
 const sessionLifetimeMs = 30 * 24 * 60 * 60 * 1000;
 const sessionTouchIntervalMs = 15 * 60 * 1000;
+const devFallbackSecret = randomBytes(32).toString("hex");
 
 function sessionKey(): string {
-  const value = process.env.SESSION_SECRET;
-  if (!value) {
-    throw new Error("SESSION_SECRET must be configured to use account sessions.");
-  }
-  return value;
+  return process.env.SESSION_SECRET || devFallbackSecret;
 }
 
 function hashToken(token: string): string {
@@ -46,7 +49,11 @@ export function generateAuthSessionToken() {
 
 export async function createAuthSession(userId: string) {
   const { token, sessionId } = generateAuthSessionToken();
-  await db.insert(userSessionsTable).values({ sessionId, userId });
+  if (isMemoryMode()) {
+    await memoryCreateSession(sessionId, userId);
+  } else {
+    await db.insert(userSessionsTable).values({ sessionId, userId });
+  }
   return { token, sessionId };
 }
 
@@ -62,6 +69,15 @@ export async function resolveAuthSession(
 
   const sessionId = hashToken(token);
   const cutoff = new Date(Date.now() - sessionLifetimeMs);
+  if (isMemoryMode()) {
+    const session = await memoryGetSession(sessionId);
+    if (!session || session.lastSeenAt <= cutoff) {
+      clearAuthCookie(res);
+      return null;
+    }
+    return { sessionId: session.sessionId, userId: session.userId };
+  }
+
   const [session] = await db
     .select({
       sessionId: userSessionsTable.sessionId,
@@ -99,9 +115,13 @@ export async function revokeAuthSession(
   const token: unknown = req.cookies?.[cookieName];
   if (typeof token === "string" && token.length >= 40 && token.length <= 100) {
     const sessionId = hashToken(token);
-    await db
-      .delete(userSessionsTable)
-      .where(eq(userSessionsTable.sessionId, sessionId));
+    if (isMemoryMode()) {
+      await memoryDeleteSession(sessionId);
+    } else {
+      await db
+        .delete(userSessionsTable)
+        .where(eq(userSessionsTable.sessionId, sessionId));
+    }
   }
   clearAuthCookie(res);
 }

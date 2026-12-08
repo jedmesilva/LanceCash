@@ -7,8 +7,8 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@tanstack/react-query": "catalog:",
-    "@workspace/api-client-react": "workspace:*"
+    "@tanstack/react-query": "^5.90.21",
+    "@workspace/api-client-react": "*"
   },
   "peerDependencies": {
     "react": ">=18"

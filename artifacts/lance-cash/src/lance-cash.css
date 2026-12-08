@@ -107,7 +107,7 @@ button:disabled { cursor: default; }
 .lc-prize, .lc-current, .lc-section-title { flex: none; }
 .lc-prize small { margin-right: .14em; font-size: .38em; letter-spacing: -.02em; vertical-align: .55em; }
 .lc-prize .decimal { margin: 0; font-size: 1em; letter-spacing: inherit; vertical-align: baseline; }
-.lc-current { position: relative; display: flex; align-items: center; gap: var(--lc-space-6); min-height: 92px; padding: 14px 18px 14px 14px; border: 2px solid var(--lc-text); border-radius: var(--lc-radius-feature); transition: background var(--lc-motion-standard), border-color var(--lc-motion-standard); }
+.lc-current { position: relative; display: flex; align-items: center; gap: var(--lc-space-6); min-height: 92px; padding: 14px 18px 14px 14px; border: 2px solid var(--lc-text); border-radius: var(--lc-radius-feature); transition: background-color var(--lc-motion-standard) ease, border-color var(--lc-motion-standard) ease, color var(--lc-motion-standard) ease, box-shadow var(--lc-motion-standard) ease; }
 .lc-current.is-open { border-color: var(--lc-green); }
 .lc-current.is-new-bid { box-shadow: 0 0 0 3px color-mix(in srgb, var(--lc-lime) 42%, transparent); animation: lc-current-bid-pulse .82s cubic-bezier(.2, .8, .2, 1) both; }
 .lc-current.is-mine, .lc-current.is-ended { border-color: var(--lc-lime); background: var(--lc-lime); color: var(--lc-on-lime); }
@@ -118,15 +118,40 @@ button:disabled { cursor: default; }
 .lc-sync-overlay-copy b { font: 800 14px var(--lc-display); }
 .lc-sync-overlay-copy small { color: var(--lc-muted); font-size: 11px; line-height: 1.3; }
 @keyframes lc-sync-spin { to { transform: rotate(360deg); } }
-.lc-ring { position: relative; flex: none; width: 60px; height: 60px; }
-.lc-ring > svg { width: 100%; height: 100%; transform: rotate(-90deg); }
-.lc-ring circle { fill: none; stroke: currentColor; stroke-width: 4; stroke-linecap: round; }
+.lc-ring {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  border-radius: var(--lc-radius-circle);
+  background-color: transparent;
+  transition: background-color var(--lc-motion-standard) ease, color var(--lc-motion-standard) ease, transform var(--lc-motion-standard) ease;
+}
+.lc-ring-progress {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transform: rotate(-90deg) scale(0.9);
+  pointer-events: none;
+  transition: opacity .22s ease, transform .22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.lc-ring-progress.is-visible {
+  opacity: 1;
+  transform: rotate(-90deg) scale(1);
+}
+.lc-ring > svg > circle { fill: none; stroke: currentColor; stroke-width: 4; stroke-linecap: round; }
 .lc-ring .ring-bg { opacity: .18; }
 .lc-ring .ring-fill { stroke-dasharray: 100; transition: stroke-dashoffset 1s linear; }
 .lc-ring b { position: absolute; inset: 0; display: grid; place-items: center; font: 800 22px var(--lc-display); font-variant-numeric: tabular-nums; }
-.lc-ring.is-open { color: var(--lc-green); }
-.lc-ring.is-open b { font-size: 12px; }
-.lc-ring-check { position: absolute; inset: 0; display: grid; place-items: center; }
+.lc-ring-icon { position: absolute; inset: 0; display: grid; place-items: center; }
+.lc-ring.is-open { background-color: color-mix(in srgb, var(--lc-green) 10%, var(--lc-surface)); color: var(--lc-green); }
+.lc-ring.is-ended { background-color: color-mix(in srgb, var(--lc-on-lime) 10%, transparent); color: var(--lc-on-lime); }
+.lc-ring.is-upcoming { background-color: color-mix(in srgb, var(--lc-line) 46%, var(--lc-surface)); color: var(--lc-muted); }
+.lc-ring.is-verifying { background-color: color-mix(in srgb, var(--lc-line) 36%, var(--lc-surface)); color: var(--lc-text); }
 .lc-ring.is-low { color: var(--lc-alert); animation: lc-pulse 1s infinite; }
 .lc-ring.is-delayed, .lc-ring.is-sync-error { color: #946000; }
 .lc-ring.is-disconnected { color: var(--lc-alert); }
@@ -148,7 +173,8 @@ button:disabled { cursor: default; }
   .lc-sync-spinner { animation: none; }
 }
 .lc-current-copy { flex: 1; min-width: 0; }
-.lc-kicker, .lc-subline { color: var(--lc-muted); font-size: 13px; font-weight: 600; }
+.lc-kicker, .lc-subline { color: var(--lc-muted); font-size: 13px; font-weight: 600; transition: color var(--lc-motion-standard) ease, opacity var(--lc-motion-standard) ease; }
+.lc-subline-value { display: block; }
 .lc-current .lc-subline.is-sync-notice.is-delayed,
 .lc-current .lc-subline.is-sync-notice.is-sync-error { color: #946000; }
 .lc-current .lc-subline.is-sync-notice.is-disconnected { color: var(--lc-alert); }
@@ -166,6 +192,56 @@ button:disabled { cursor: default; }
 .lc-bid-row.is-mine { background: color-mix(in srgb, var(--lc-lime) 28%, transparent); }
 .lc-bid-row.is-incoming:not(.is-mine) { background-color: color-mix(in srgb, var(--lc-lime) 42%, transparent); }
 .lc-bid-row.is-footer { justify-content: center; border: 0; color: var(--lc-muted); font-size: 13px; }
+.lc-bid-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 28px 20px;
+  border: 1.5px dashed var(--lc-line);
+  border-radius: var(--lc-radius-card);
+  background: color-mix(in srgb, var(--lc-line) 14%, var(--lc-surface));
+  text-align: center;
+  transition: background-color var(--lc-motion-standard) ease, border-color var(--lc-motion-standard) ease;
+}
+.lc-bid-empty-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-bottom: 4px;
+  border-radius: var(--lc-radius-circle);
+  background: color-mix(in srgb, var(--lc-line) 42%, var(--lc-surface));
+  color: var(--lc-muted);
+  transition: background-color var(--lc-motion-standard) ease, color var(--lc-motion-standard) ease;
+}
+.lc-bid-empty-icon-glyph {
+  display: grid;
+  place-items: center;
+}
+.lc-bid-empty.is-open .lc-bid-empty-icon {
+  background: color-mix(in srgb, var(--lc-green) 10%, var(--lc-surface));
+  color: var(--lc-green);
+}
+.lc-bid-empty-text {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.lc-bid-empty-title {
+  color: var(--lc-text);
+  font: 700 15px/1.3 var(--lc-display);
+  letter-spacing: -.01em;
+}
+.lc-bid-empty-copy {
+  max-width: 280px;
+  margin: 0;
+  color: var(--lc-muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
 .lc-bid-initial { display: grid; flex: none; place-items: center; width: 38px; height: 38px; border-radius: var(--lc-radius-circle); color: #0F1208; font: 800 15px var(--lc-body); font-style: normal; }
 .lc-bid-meta { flex: 1; min-width: 0; }
 .lc-bid-meta b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

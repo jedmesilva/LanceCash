@@ -1,6 +1,6 @@
 import { memo, type FormEvent, type MutableRefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
-import { AlertCircle, ArrowLeft, Check, ChevronLeft, ChevronRight, Eye, EyeOff, Loader2, LockKeyhole, LogIn, LogOut, Pencil, Plus, RefreshCw, X, Zap } from 'lucide-react';
+import { AlertCircle, ArrowLeft, Check, ChevronLeft, ChevronRight, Clock, Eye, EyeOff, Gavel, Loader2, LockKeyhole, LogIn, LogOut, Pencil, Plus, RefreshCw, X, Zap } from 'lucide-react';
 import { AnimatePresence, motion, MotionConfig } from 'framer-motion';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { Toaster } from '@/components/ui/toaster';
@@ -164,34 +164,122 @@ const AuctionCountdown = memo(function AuctionCountdown({
   const remainingMs = status === 'live' && deadlineAt
     ? Math.max(0, Date.parse(deadlineAt) - (now + serverOffsetRef.current))
     : 0;
-  const seconds = status === 'upcoming' ? 15 : Math.ceil(remainingMs / 1000);
+  const seconds = Math.ceil(remainingMs / 1000);
   const ringProgress = status === 'live' ? Math.min(100, (remainingMs / 15_000) * 100) : 0;
   const deadlineReached = status === 'live' && Boolean(deadlineAt) && remainingMs === 0;
-  const showVerification = isVerifying || deadlineReached;
+  const showVerification = status === 'live' && Boolean(deadlineAt) && (isVerifying || deadlineReached);
   const isOpen = status === 'live' && !deadlineAt;
-  const isLow = status === 'live' && Boolean(deadlineAt) && seconds < 5 && !showVerification && connectionState === 'healthy';
+  const hasActiveTimer = status === 'live' && Boolean(deadlineAt) && !showVerification;
+  const isLow = hasActiveTimer && seconds < 5 && connectionState === 'healthy';
+  const connectionClass = status === 'live' && connectionState !== 'healthy' ? ` is-${connectionState}` : '';
+
+  const ringState = status === 'ended'
+    ? 'ended'
+    : status === 'upcoming'
+      ? 'upcoming'
+      : isOpen
+        ? 'open'
+        : showVerification
+          ? 'verifying'
+          : 'timer';
+  const ringDashOffset = ringState === 'verifying' || ringState === 'ended'
+    ? 100
+    : hasActiveTimer
+      ? 100 - ringProgress
+      : 0;
 
   useEffect(() => {
     if (deadlineReached && deadlineAt) onDeadline(auctionId, deadlineAt);
   }, [auctionId, deadlineAt, deadlineReached, onDeadline]);
 
   return (
-    <div className={`lc-ring${isOpen ? ' is-open' : ''}${isLow ? ' is-low' : ''}${showVerification ? ' is-verifying' : ''}${status === 'live' && connectionState !== 'healthy' ? ` is-${connectionState}` : ''}`}>
-      <svg viewBox="0 0 40 40" aria-hidden="true">
+    <div className={`lc-ring is-${ringState}${ringState !== 'timer' ? ' is-badge' : ''}${isLow ? ' is-low' : ''}${connectionClass}`}>
+      <svg
+        className={`lc-ring-progress${hasActiveTimer ? ' is-visible' : ''}`}
+        viewBox="0 0 40 40"
+        aria-hidden="true"
+      >
         <circle className="ring-bg" cx="20" cy="20" r="17" />
-        <circle className="ring-fill" cx="20" cy="20" r="17" pathLength="100" style={{ strokeDashoffset: 100 - ringProgress }} />
+        <circle
+          className="ring-fill"
+          cx="20"
+          cy="20"
+          r="17"
+          pathLength="100"
+          style={{ strokeDashoffset: ringDashOffset }}
+        />
       </svg>
-      {status === 'ended' ? (
-        <span className="lc-ring-check" role="img" aria-label="Leilão encerrado">
-          <Check size={22} strokeWidth={3} />
-        </span>
-      ) : isOpen ? (
-        <b role="status" aria-label="Leilão aberto, aguardando o primeiro lance">Aberto</b>
-      ) : (
-        <b role="timer" aria-label={showVerification ? 'Verificando o resultado com o servidor' : `${seconds} segundos restantes`}>
-          {showVerification ? '…' : seconds}
-        </b>
-      )}
+      <AnimatePresence initial={false} mode="wait">
+        {ringState === 'ended' && (
+          <motion.span
+            key="ended"
+            className="lc-ring-icon"
+            role="img"
+            aria-label="Leilão encerrado"
+            initial={{ opacity: 0, scale: 0.72 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.72 }}
+            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+          >
+            <Check size={22} strokeWidth={3} aria-hidden="true" />
+          </motion.span>
+        )}
+        {ringState === 'upcoming' && (
+          <motion.span
+            key="upcoming"
+            className="lc-ring-icon"
+            role="img"
+            aria-label="Leilão agendado"
+            initial={{ opacity: 0, scale: 0.72 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.72 }}
+            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+          >
+            <Clock size={22} strokeWidth={2.2} aria-hidden="true" />
+          </motion.span>
+        )}
+        {ringState === 'open' && (
+          <motion.span
+            key="open"
+            className="lc-ring-icon"
+            role="status"
+            aria-label="Leilão aberto, aguardando o primeiro lance"
+            initial={{ opacity: 0, scale: 0.72 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.72 }}
+            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+          >
+            <Gavel size={24} strokeWidth={2.2} aria-hidden="true" />
+          </motion.span>
+        )}
+        {ringState === 'verifying' && (
+          <motion.span
+            key="verifying"
+            className="lc-ring-icon"
+            role="status"
+            aria-label="Verificando o resultado com o servidor"
+            initial={{ opacity: 0, scale: 0.72 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.72 }}
+            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+          >
+            <Loader2 className="lc-sync-spinner" size={24} strokeWidth={2.5} aria-hidden="true" />
+          </motion.span>
+        )}
+        {ringState === 'timer' && (
+          <motion.b
+            key="timer"
+            role="timer"
+            aria-label={`${seconds} segundos restantes`}
+            initial={{ opacity: 0, scale: 0.78 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.78 }}
+            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+          >
+            {seconds}
+          </motion.b>
+        )}
+      </AnimatePresence>
     </div>
   );
 });
@@ -1288,14 +1376,27 @@ function LanceCash() {
               : isOpenForFirstBid ? 'Aberto'
               : mine ? ended ? 'Você ganhou!' : 'Você' : auction.leader;
           const kickerText = upcoming
-            ? `Leilão #${auction.id}`
+            ? 'Lance inicial'
             : ended
               ? auction.bidCount > 0 && auction.leader
                 ? `Lance vencedor #${NUMBER.format(auction.bidCount)}`
                 : 'Leilão encerrado'
               : isOpenForFirstBid
-                ? 'Primeiro lance'
+                ? 'Lance inicial'
                 : `Lance atual #${NUMBER.format(auction.bidCount)}`;
+          const sublineText = serverConnectionLost && isVerifyingAuction
+            ? 'Sem conexão — resultado ainda não confirmado'
+            : isVerifyingAuction
+              ? 'O servidor ainda está confirmando o resultado'
+              : connectionNotice ?? (upcoming
+                ? 'Começa quando o leilão anterior encerrar'
+                : isOpenForFirstBid
+                  ? 'Dê o primeiro lance para iniciar a disputa'
+                  : ended
+                    ? mine ? `Você levou os ${BRL2.format(auction.prize)}` : `Levou os ${BRL2.format(auction.prize)}`
+                    : mine ? 'Ao zerar, você leva o prêmio' : 'Ao zerar, quem deu o último lance leva o prêmio');
+          const showEmptyBids = upcoming || (orderedBids.length === 0 && auction.bidCount === 0 && !historyBusy);
+          const emptyBidMode = upcoming ? 'upcoming' : isOpenForFirstBid ? 'open' : 'ended';
           return (
             <section
               className="lc-slide"
@@ -1323,11 +1424,11 @@ function LanceCash() {
                       <AnimatePresence initial={false} mode="wait">
                         <motion.span
                           className="lc-kicker-value"
-                          key={`${auction.id}-${auction.status}-${auction.bidCount}`}
+                          key={`${auction.id}-${kickerText}`}
                           initial={{ y: 8, opacity: 0 }}
                           animate={{ y: 0, opacity: 1 }}
                           exit={{ y: -8, opacity: 0 }}
-                          transition={{ duration: 0.2, ease: 'easeOut' }}
+                          transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
                         >
                           {kickerText}
                         </motion.span>
@@ -1337,24 +1438,29 @@ function LanceCash() {
                       <AnimatePresence initial={false} mode="wait">
                         <motion.span
                           className="lc-leader-value"
-                          key={`${auction.id}-${auction.status}-${leaderText}`}
+                          key={`${auction.id}-${leaderText}`}
                           initial={{ y: '100%', opacity: 0, scale: 0.98 }}
                           animate={{ y: 0, opacity: 1, scale: 1 }}
                           exit={{ y: '-100%', opacity: 0, scale: 0.98 }}
-                          transition={{ duration: 0.22, ease: 'easeOut' }}
+                          transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
                         >
                           {leaderText}
                         </motion.span>
                       </AnimatePresence>
                     </div>
                     <div className={`lc-subline${connectionNotice ? ` is-sync-notice is-${countdownConnectionState}` : ''}`} role={connectionNotice ? 'status' : undefined} aria-live={connectionNotice ? 'polite' : undefined}>
-                      {serverConnectionLost && isVerifyingAuction ? 'Sem conexão — resultado ainda não confirmado'
-                        : isVerifyingAuction ? 'O servidor ainda está confirmando o resultado'
-                        : connectionNotice ?? (upcoming ? 'Começa quando o leilão anterior encerrar' : isOpenForFirstBid
-                          ? 'Dê o primeiro lance para iniciar a disputa'
-                          : ended
-                          ? mine ? `Você levou os ${BRL2.format(auction.prize)}` : `Levou os ${BRL2.format(auction.prize)}`
-                          : mine ? 'Ao zerar, você leva o prêmio' : 'Ao zerar, quem deu o último lance leva o prêmio')}
+                      <AnimatePresence initial={false} mode="wait">
+                        <motion.span
+                          className="lc-subline-value"
+                          key={`${auction.id}-${sublineText}`}
+                          initial={{ y: 4, opacity: 0 }}
+                          animate={{ y: 0, opacity: 1 }}
+                          exit={{ y: -4, opacity: 0 }}
+                          transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+                        >
+                          {sublineText}
+                        </motion.span>
+                      </AnimatePresence>
                     </div>
                   </div>
                   {isCurrentLiveAuction && isStateUnverified && (
@@ -1378,8 +1484,53 @@ function LanceCash() {
                     else bidListRefs.current.delete(auction.id);
                   }}
                 >
-                  {upcoming
-                    ? <li className="lc-bid-row is-footer">Os lances aparecem aqui quando o leilão começar</li>
+                  {showEmptyBids
+                    ? (
+                      <li
+                        className={`lc-bid-empty is-${emptyBidMode}`}
+                        data-testid={`empty-bids-${auction.id}`}
+                      >
+                        <span className="lc-bid-empty-icon" aria-hidden="true">
+                          <AnimatePresence initial={false} mode="wait">
+                            <motion.span
+                              key={emptyBidMode}
+                              className="lc-bid-empty-icon-glyph"
+                              initial={{ opacity: 0, scale: 0.72 }}
+                              animate={{ opacity: 1, scale: 1 }}
+                              exit={{ opacity: 0, scale: 0.72 }}
+                              transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                            >
+                              {emptyBidMode === 'upcoming' ? <Clock size={18} strokeWidth={2.2} /> : <Gavel size={18} strokeWidth={2.2} />}
+                            </motion.span>
+                          </AnimatePresence>
+                        </span>
+                        <AnimatePresence initial={false} mode="wait">
+                          <motion.div
+                            key={emptyBidMode}
+                            className="lc-bid-empty-text"
+                            initial={{ opacity: 0, y: 4 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: -4 }}
+                            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                          >
+                            <b className="lc-bid-empty-title">
+                              {emptyBidMode === 'upcoming'
+                                ? 'Os lances aparecem aqui'
+                                : emptyBidMode === 'open'
+                                  ? 'Aguardando o primeiro lance'
+                                  : 'Nenhum lance registrado'}
+                            </b>
+                            <p className="lc-bid-empty-copy">
+                              {emptyBidMode === 'upcoming'
+                                ? 'Assim que este leilão começar, cada lance entra na lista.'
+                                : emptyBidMode === 'open'
+                                  ? 'Os lances aparecem aqui em tempo real assim que a disputa começar.'
+                                  : 'Este leilão foi encerrado sem lances.'}
+                            </p>
+                          </motion.div>
+                        </AnimatePresence>
+                      </li>
+                    )
                     : <>
                       {orderedBids.map((bid) => (
                         <BidRow
@@ -1391,7 +1542,7 @@ function LanceCash() {
                       {historyBusy && (
                         <li className="lc-bid-row is-footer">Carregando lances…</li>
                       )}
-                      {(orderedBids.length >= auction.bidCount || !orderedBids.length) && (
+                      {orderedBids.length > 0 && orderedBids.length >= auction.bidCount && (
                         <li className="lc-bid-row is-footer">Início do leilão</li>
                       )}
                       <li

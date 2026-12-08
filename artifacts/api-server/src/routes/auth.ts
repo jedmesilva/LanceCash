@@ -23,6 +23,12 @@ import {
   setAuthCookie,
 } from "../lib/auth-session";
 import { hashPassword, verifyPassword } from "../lib/passwords";
+import {
+  isMemoryMode,
+  memoryFindUserForLogin,
+  memoryGetUserById,
+  memoryRegisterUser,
+} from "../lib/memory-store";
 
 const router: IRouter = Router();
 const authRateLimit = rateLimit({
@@ -44,15 +50,19 @@ function isUniqueViolation(error: unknown): boolean {
 
 router.get("/auth/me", requireAuth, async (_req, res): Promise<void> => {
   const userId = res.locals.authUserId as string;
-  const [user] = await db
-    .select({
-      id: usersTable.id,
-      name: usersTable.name,
-      email: usersTable.email,
-      isDemo: usersTable.isDemo,
-    })
-    .from(usersTable)
-    .where(eq(usersTable.id, userId));
+  const user = isMemoryMode()
+    ? await memoryGetUserById(userId)
+    : (
+        await db
+          .select({
+            id: usersTable.id,
+            name: usersTable.name,
+            email: usersTable.email,
+            isDemo: usersTable.isDemo,
+          })
+          .from(usersTable)
+          .where(eq(usersTable.id, userId))
+      )[0];
 
   if (!user) {
     clearAuthCookie(res);
@@ -81,6 +91,22 @@ router.post("/auth/register", authRateLimit, async (req, res): Promise<void> => 
   const authSession = generateAuthSessionToken();
 
   try {
+    if (isMemoryMode()) {
+      const created = await memoryRegisterUser({
+        name,
+        email,
+        passwordHash,
+        sessionId: authSession.sessionId,
+      });
+      if (created.kind === "duplicate") {
+        res.status(409).json({ error: "Este e-mail já está cadastrado." });
+        return;
+      }
+      setAuthCookie(res, authSession.token);
+      res.status(201).json(PostAuthRegisterResponse.parse({ user: created.user }));
+      return;
+    }
+
     const user = await db.transaction(async (tx) => {
       const [createdUser] = await tx
         .insert(usersTable)
@@ -126,16 +152,20 @@ router.post("/auth/login", authRateLimit, async (req, res): Promise<void> => {
   }
 
   const email = parsed.data.email.trim().toLowerCase();
-  const [user] = await db
-    .select({
-      id: usersTable.id,
-      name: usersTable.name,
-      email: usersTable.email,
-      isDemo: usersTable.isDemo,
-      passwordHash: usersTable.passwordHash,
-    })
-    .from(usersTable)
-    .where(eq(usersTable.email, email));
+  const user = isMemoryMode()
+    ? await memoryFindUserForLogin(email)
+    : (
+        await db
+          .select({
+            id: usersTable.id,
+            name: usersTable.name,
+            email: usersTable.email,
+            isDemo: usersTable.isDemo,
+            passwordHash: usersTable.passwordHash,
+          })
+          .from(usersTable)
+          .where(eq(usersTable.email, email))
+      )[0];
 
   if (!user?.passwordHash || !(await verifyPassword(parsed.data.password, user.passwordHash))) {
     res.status(401).json({ error: "E-mail ou senha incorretos." });

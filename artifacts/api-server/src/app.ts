@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import express, { type Express } from "express";
 import cookieParser from "cookie-parser";
 import cors from "cors";
@@ -48,5 +50,28 @@ app.use(
 );
 
 app.use("/api", router);
+
+const candidatePublicDirs = [
+  path.resolve(process.cwd(), "artifacts/lance-cash/dist/public"),
+  path.resolve(process.cwd(), "../lance-cash/dist/public"),
+];
+const clientDistDir = candidatePublicDirs.find((dir) =>
+  fs.existsSync(path.join(dir, "index.html")),
+);
+
+if (clientDistDir) {
+  app.use(express.static(clientDistDir));
+  app.use((req, res, next) => {
+    if (
+      (req.method !== "GET" && req.method !== "HEAD") ||
+      req.path.startsWith("/api") ||
+      req.path.startsWith("/ws")
+    ) {
+      next();
+      return;
+    }
+    res.sendFile(path.join(clientDistDir, "index.html"));
+  });
+}
 
 export default app;

@@ -28,6 +28,21 @@ import {
   publishAuctionUpdate,
   type AuctionRealtimeUpdate,
 } from "./auction-realtime";
+import {
+  enableMemoryFallback,
+  isMemoryMode,
+  memoryAdvanceAuctions,
+  memoryChangePassword,
+  memoryEnsureDemoData,
+  memoryPlaceBid,
+  memoryPurchasePackage,
+  memoryReadAuctionPage,
+  memoryReadOlderBids,
+  memoryReadPublicState,
+  memoryReadState,
+  memoryRedeemPrize,
+  memoryUpdateProfile,
+} from "./memory-store";
 
 type AuctionStatus = "live" | "ended" | "upcoming";
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -125,6 +140,7 @@ async function seedAuction(
 }
 
 export async function ensureDemoData(): Promise<string> {
+  if (isMemoryMode()) return memoryEnsureDemoData();
   if (demoDataReady) {
     const [demoUser] = await db
       .select({ id: usersTable.id })
@@ -135,8 +151,10 @@ export async function ensureDemoData(): Promise<string> {
     demoDataReady = false;
   }
 
-  const demoUserId = await db.transaction(async (tx) => {
-    await tx.execute(sql`SELECT pg_advisory_xact_lock(${seedLockId})`);
+  let demoUserId: string;
+  try {
+    demoUserId = await db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(${seedLockId})`);
     await tx
       .insert(usersTable)
       .values({ name: "Vitor Almeida", email: demoEmail, isDemo: true })
@@ -202,7 +220,12 @@ export async function ensureDemoData(): Promise<string> {
     }
 
     return demoUser.id;
-  });
+    });
+  } catch (error) {
+    console.warn("[AI Studio] Database unreachable — switching to in-memory store", error);
+    enableMemoryFallback();
+    return memoryEnsureDemoData();
+  }
 
   demoDataReady = true;
   return demoUserId;
@@ -424,6 +447,7 @@ export async function lockAuctionLifecycle(tx: Transaction): Promise<void> {
 }
 
 export async function advanceAuctions(): Promise<void> {
+  if (isMemoryMode()) return memoryAdvanceAuctions();
   const updates = await db.transaction(async (tx) => {
     await lockAuctionLifecycle(tx);
     const events: AuctionRealtimeUpdate[] = [];
@@ -507,6 +531,7 @@ async function mapAuctionStates(
 }
 
 export async function readState(userId: string) {
+  if (isMemoryMode()) return memoryReadState(userId);
   return db.transaction(async (tx) => {
     const currentAuction = await getCurrentAuction(tx);
     if (!currentAuction) {
@@ -603,6 +628,7 @@ export async function readAuctionPage(
   cursor: number,
   limit: number,
 ) {
+  if (isMemoryMode()) return memoryReadAuctionPage(userId, direction, cursor, limit);
   return db.transaction(async (tx) => {
     const currentAuction = await getCurrentAuction(tx);
     if (!currentAuction) {
@@ -645,6 +671,7 @@ export async function readAuctionPage(
 }
 
 export async function readPublicState() {
+  if (isMemoryMode()) return memoryReadPublicState();
   const [demoUser] = await db
     .select({ id: usersTable.id })
     .from(usersTable)
@@ -676,6 +703,7 @@ export async function readOlderBids(
   auctionId: number,
   before: number,
 ) {
+  if (isMemoryMode()) return memoryReadOlderBids(userId, auctionId, before);
   return db.transaction(async (tx) => {
     const [auction] = await tx
       .select({ id: auctionsTable.id, bidCount: auctionsTable.bidCount })
@@ -711,6 +739,7 @@ export async function readOlderBids(
 }
 
 export async function placeBid(userId: string, auctionId: number) {
+  if (isMemoryMode()) return memoryPlaceBid(userId, auctionId);
   const result = await db.transaction(async (tx) => {
     await lockAuctionLifecycle(tx);
     const events: AuctionRealtimeUpdate[] = [];
@@ -831,6 +860,7 @@ export async function purchasePackage(
   packageId: string,
   requestId?: string,
 ) {
+  if (isMemoryMode()) return memoryPurchasePackage(userId, packageId, requestId);
   const idempotencyKey = requestId ?? randomUUID();
   const result = await db.transaction(async (tx) => {
     const [pack] = await tx
@@ -927,6 +957,7 @@ export async function updateProfile(
   userId: string,
   input: { name: string },
 ) {
+  if (isMemoryMode()) return memoryUpdateProfile(userId, input);
   const name = input.name.trim();
   if (name.length < 2) {
     return { error: "Informe um nome com pelo menos 2 caracteres." } as const;
@@ -951,6 +982,7 @@ export async function changePassword(
     confirmPassword: string;
   },
 ) {
+  if (isMemoryMode()) return memoryChangePassword(userId, input);
   if (!input.currentPassword) {
     return { error: "Informe a senha atual." } as const;
   }
@@ -994,6 +1026,7 @@ export async function changePassword(
 }
 
 export async function redeemPrize(userId: string, auctionId: number) {
+  if (isMemoryMode()) return memoryRedeemPrize(userId, auctionId);
   const result = await db.transaction(async (tx) => {
     await lockAuctionLifecycle(tx);
     await advanceCurrentAuction(tx);

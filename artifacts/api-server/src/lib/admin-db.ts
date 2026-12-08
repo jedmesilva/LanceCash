@@ -18,6 +18,15 @@ import {
   redemptionStatusEnum,
   usersTable,
 } from "@workspace/db";
+import {
+  isMemoryMode,
+  memoryReadAdminAuctionBids,
+  memoryReadAdminAuctionPage,
+  memoryReadAdminCash,
+  memoryReadAdminOverview,
+  memoryReadAdminRedemptions,
+  memoryUpdateAdminRedemption,
+} from "./memory-store";
 
 type AuctionRow = typeof auctionsTable.$inferSelect;
 type AuctionStatus = "ended" | "upcoming";
@@ -37,6 +46,7 @@ function mapAuction(auction: AuctionRow) {
 }
 
 export async function readAdminOverview(watcherCount: number) {
+  if (isMemoryMode()) return memoryReadAdminOverview(watcherCount);
   const [currentAuction] = await db
     .select()
     .from(auctionsTable)
@@ -72,6 +82,7 @@ export async function readAdminAuctionPage(
   cursor: number | undefined,
   limit: number,
 ) {
+  if (isMemoryMode()) return memoryReadAdminAuctionPage(status, cursor, limit);
   const rows =
     status === "ended"
       ? await db
@@ -118,6 +129,7 @@ export async function readAdminAuctionBids(input: {
   before?: number;
   limit: number;
 }) {
+  if (isMemoryMode()) return memoryReadAdminAuctionBids(input);
   const [auction] = await db
     .select()
     .from(auctionsTable)
@@ -189,6 +201,7 @@ function safeCashCents(value: string): number {
 }
 
 export async function readAdminCash(input: { offset: number; limit: number }) {
+  if (isMemoryMode()) return memoryReadAdminCash(input);
   const [{ rows: totalsRows }, { rows }] = await Promise.all([
     pool.query<{
       inflowCents: string;
@@ -356,6 +369,7 @@ export async function readAdminRedemptions(input: {
   offset: number;
   limit: number;
 }) {
+  if (isMemoryMode()) return memoryReadAdminRedemptions(input);
   const conditions: string[] = [];
   const values: (string | number)[] = [];
 
@@ -462,6 +476,7 @@ export async function updateAdminRedemption(
   redemptionId: string,
   nextStatus: RedemptionUpdateStatus,
 ) {
+  if (isMemoryMode()) return memoryUpdateAdminRedemption(redemptionId, nextStatus);
   return db.transaction(async (tx) => {
     const [current] = await tx
       .select()

@@ -9,12 +9,10 @@ import type { Request, RequestHandler, Response } from "express";
 const adminCookieName = "lance_cash_admin";
 const adminSessionLifetimeMs = 8 * 60 * 60 * 1000;
 
+const devFallbackSecret = randomBytes(32).toString("hex");
+
 function getSessionSecret(): string {
-  const secret = process.env.SESSION_SECRET;
-  if (!secret) {
-    throw new Error("SESSION_SECRET must be configured for admin sessions.");
-  }
-  return secret;
+  return process.env.SESSION_SECRET || devFallbackSecret;
 }
 
 export function matchesAdminAccessKey(candidate: string): boolean {
