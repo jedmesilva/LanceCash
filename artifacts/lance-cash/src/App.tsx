@@ -286,7 +286,14 @@ const AuctionCountdown = memo(function AuctionCountdown({
 
 function LanceCash() {
   const queryClient = useQueryClient();
-  const authQuery = useGetAuthMe({ query: { retry: false, refetchInterval: 60_000 } });
+  const authQuery = useGetAuthMe({
+    query: {
+      retry: false,
+      refetchInterval: false,
+      refetchOnWindowFocus: false,
+      refetchOnMount: false,
+    },
+  });
   const isAuthenticated = Boolean(authQuery.data?.user) && apiErrorStatus(authQuery.error) !== 401;
   const authenticatedUser = isAuthenticated ? authQuery.data?.user : undefined;
   const authenticatedUserEmail = authenticatedUser?.email.toLowerCase();
@@ -403,11 +410,9 @@ function LanceCash() {
   }, [queryClient]);
   const stateQuery = useGetLanceCashState({
     query: {
-      refetchInterval: (query) => {
-        if (realtimeConnected && !verificationTarget) return false;
-        if (!verificationTarget) return 30_000;
-        return query.state.status === 'error' ? 5_000 : 3_000;
-      },
+      refetchInterval: false,
+      refetchOnWindowFocus: false,
+      refetchOnMount: false,
     },
   });
   const hasStateSyncError = stateQuery.isError && Boolean(stateQuery.data);
@@ -483,7 +488,7 @@ function LanceCash() {
   const [incomingBid, setIncomingBid] = useState<{ auctionId: number; bidNumber: number } | null>(null);
   const [accountView, setAccountView] = useState<'main' | 'prizes' | 'profile' | 'password'>('main');
   const [accountNotice, setAccountNotice] = useState('');
-  const [authMode, setAuthMode] = useState<'in' | 'up'>('in');
+  const [authMode, setAuthMode] = useState<'in' | 'up' | 'forgot'>('in');
   const [authName, setAuthName] = useState('');
   const [authEmail, setAuthEmail] = useState('');
   const [authPassword, setAuthPassword] = useState('');
@@ -1035,11 +1040,22 @@ function LanceCash() {
       showAuth();
     }
   };
-  const changeAuthMode = (mode: 'in' | 'up') => {
+  const changeAuthMode = (mode: 'in' | 'up' | 'forgot') => {
     setAuthMode(mode);
     setAuthErrors({});
     setAuthNotice('');
     setAuthPassword('');
+  };
+  const submitForgot = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const email = authEmail.trim();
+    const errors: Record<string, string> = {};
+    if (!email) errors.email = 'Informe seu e-mail.';
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) errors.email = 'Digite um e-mail válido.';
+    setAuthErrors(errors);
+    setAuthNotice('');
+    if (Object.keys(errors).length) return;
+    setAuthNotice('Se este e-mail estiver cadastrado, enviamos as instruções de recuperação de senha para sua caixa de entrada.');
   };
   const submitAuth = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -1845,46 +1861,81 @@ function LanceCash() {
         <div className="lc-dialog-content">
           <div className="lc-dialog-heading">
             <div>
-              <h2 id="auth-title">{authMode === 'in' ? 'Entrar' : 'Criar conta'}</h2>
-              <p>Entre ou crie sua conta para dar lances e disputar os prêmios.</p>
+              <h2 id="auth-title">
+                {authMode === 'in' ? 'Entrar' : authMode === 'up' ? 'Criar conta' : 'Recuperar senha'}
+              </h2>
+              <p>
+                {authMode === 'in'
+                  ? 'Entre na sua conta para dar lances e disputar os prêmios.'
+                  : authMode === 'up'
+                  ? 'Crie sua conta para dar lances e disputar os prêmios.'
+                  : 'Informe seu e-mail para receber as instruções de recuperação.'}
+              </p>
             </div>
             <button className="lc-close" type="button" aria-label="Fechar" onClick={() => authDialogRef.current?.close()} data-testid="button-close-auth"><X size={16} strokeWidth={3} /></button>
           </div>
-          <form className="lc-auth-form" noValidate onSubmit={submitAuth}>
-            {authMode === 'up' && (
+          {authMode === 'forgot' ? (
+            <form className="lc-auth-form" noValidate onSubmit={submitForgot}>
               <div className="lc-field">
-                <label htmlFor="auth-name">Nome</label>
-                <input id="auth-name" autoComplete="name" placeholder="Seu nome" value={authName} aria-invalid={Boolean(authErrors.name)} aria-describedby="auth-name-error" onChange={(event) => { setAuthName(event.target.value); setAuthErrors((old) => ({ ...old, name: '' })); }} data-testid="input-auth-name" />
-                {authErrors.name && <p id="auth-name-error" className="lc-field-error">{authErrors.name}</p>}
+                <label htmlFor="auth-email">E-mail</label>
+                <input id="auth-email" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} placeholder="nome@email.com" value={authEmail} aria-invalid={Boolean(authErrors.email)} aria-describedby="auth-email-error" onChange={(event) => { setAuthEmail(event.target.value); setAuthErrors((old) => ({ ...old, email: '' })); }} data-testid="input-auth-email" />
+                {authErrors.email && <p id="auth-email-error" className="lc-field-error">{authErrors.email}</p>}
               </div>
-            )}
-            <div className="lc-field">
-              <label htmlFor="auth-email">E-mail</label>
-              <input id="auth-email" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} placeholder="nome@email.com" value={authEmail} aria-invalid={Boolean(authErrors.email)} aria-describedby="auth-email-error" onChange={(event) => { setAuthEmail(event.target.value); setAuthErrors((old) => ({ ...old, email: '' })); }} data-testid="input-auth-email" />
-              {authErrors.email && <p id="auth-email-error" className="lc-field-error">{authErrors.email}</p>}
-            </div>
-            <div className="lc-field">
-              <label htmlFor="auth-password">Senha</label>
-              <div className="lc-auth-password">
-                <input id="auth-password" type={authShowPassword ? 'text' : 'password'} autoComplete={authMode === 'up' ? 'new-password' : 'current-password'} placeholder={authMode === 'up' ? 'Crie uma senha' : 'Sua senha'} value={authPassword} aria-invalid={Boolean(authErrors.password)} aria-describedby="auth-password-error auth-password-hint" onChange={(event) => { setAuthPassword(event.target.value); setAuthErrors((old) => ({ ...old, password: '' })); }} data-testid="input-auth-password" />
-                <button className="lc-auth-password-toggle" type="button" aria-label={authShowPassword ? 'Ocultar senha' : 'Mostrar senha'} aria-controls="auth-password" onClick={() => setAuthShowPassword((visible) => !visible)} data-testid="button-toggle-auth-password">
-                  {authShowPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+              {authNotice && <p className="lc-auth-notice" role="status" data-testid="status-auth-notice">{authNotice}</p>}
+              <button className="lc-cta lc-auth-submit" type="submit" data-testid="button-submit-forgot">
+                Enviar instruções
+              </button>
+              <p className="lc-auth-switch">
+                Lembrou a senha?{' '}
+                <button className="lc-auth-link" type="button" onClick={() => changeAuthMode('in')} data-testid="button-back-to-login">
+                  Entrar
                 </button>
-              </div>
-              {authErrors.password && <p id="auth-password-error" className="lc-field-error">{authErrors.password}</p>}
-              {authMode === 'up' && <p id="auth-password-hint" className="lc-auth-hint">Use pelo menos 8 caracteres.</p>}
-            </div>
-            {authNotice && <p className="lc-auth-notice" role="status" data-testid="status-auth-notice">{authNotice}</p>}
-            <button className="lc-cta lc-auth-submit" type="submit" disabled={loginMutation.isPending || registerMutation.isPending} data-testid="button-submit-auth">
-              {loginMutation.isPending || registerMutation.isPending ? 'Aguarde…' : authMode === 'in' ? 'Entrar' : 'Criar conta'}
-            </button>
-          </form>
-          <p className="lc-auth-switch">
-            {authMode === 'in' ? 'Não tem conta? ' : 'Já tem conta? '}
-            <button className="lc-auth-link" type="button" onClick={() => changeAuthMode(authMode === 'in' ? 'up' : 'in')} data-testid="button-switch-auth-mode">
-              {authMode === 'in' ? 'Criar conta' : 'Entrar'}
-            </button>
-          </p>
+              </p>
+            </form>
+          ) : (
+            <>
+              <form className="lc-auth-form" noValidate onSubmit={submitAuth}>
+                {authMode === 'up' && (
+                  <div className="lc-field">
+                    <label htmlFor="auth-name">Nome</label>
+                    <input id="auth-name" autoComplete="name" placeholder="Seu nome" value={authName} aria-invalid={Boolean(authErrors.name)} aria-describedby="auth-name-error" onChange={(event) => { setAuthName(event.target.value); setAuthErrors((old) => ({ ...old, name: '' })); }} data-testid="input-auth-name" />
+                    {authErrors.name && <p id="auth-name-error" className="lc-field-error">{authErrors.name}</p>}
+                  </div>
+                )}
+                <div className="lc-field">
+                  <label htmlFor="auth-email">E-mail</label>
+                  <input id="auth-email" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} placeholder="nome@email.com" value={authEmail} aria-invalid={Boolean(authErrors.email)} aria-describedby="auth-email-error" onChange={(event) => { setAuthEmail(event.target.value); setAuthErrors((old) => ({ ...old, email: '' })); }} data-testid="input-auth-email" />
+                  {authErrors.email && <p id="auth-email-error" className="lc-field-error">{authErrors.email}</p>}
+                </div>
+                <div className="lc-field">
+                  <label htmlFor="auth-password">Senha</label>
+                  <div className="lc-auth-password">
+                    <input id="auth-password" type={authShowPassword ? 'text' : 'password'} autoComplete={authMode === 'up' ? 'new-password' : 'current-password'} placeholder={authMode === 'up' ? 'Crie uma senha' : 'Sua senha'} value={authPassword} aria-invalid={Boolean(authErrors.password)} aria-describedby="auth-password-error auth-password-hint" onChange={(event) => { setAuthPassword(event.target.value); setAuthErrors((old) => ({ ...old, password: '' })); }} data-testid="input-auth-password" />
+                    <button className="lc-auth-password-toggle" type="button" aria-label={authShowPassword ? 'Ocultar senha' : 'Mostrar senha'} aria-controls="auth-password" onClick={() => setAuthShowPassword((visible) => !visible)} data-testid="button-toggle-auth-password">
+                      {authShowPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                    </button>
+                  </div>
+                  {authErrors.password && <p id="auth-password-error" className="lc-field-error">{authErrors.password}</p>}
+                  {authMode === 'up' && <p id="auth-password-hint" className="lc-auth-hint">Use pelo menos 8 caracteres.</p>}
+                  {authMode === 'in' && (
+                    <button className="lc-auth-link lc-auth-forgot" type="button" onClick={() => changeAuthMode('forgot')} data-testid="button-open-forgot">
+                      Esqueceu a senha?
+                    </button>
+                  )}
+                </div>
+                {authNotice && <p className="lc-auth-notice" role="status" data-testid="status-auth-notice">{authNotice}</p>}
+                <button className="lc-cta lc-auth-submit" type="submit" disabled={loginMutation.isPending || registerMutation.isPending} data-testid="button-submit-auth">
+                  {loginMutation.isPending || registerMutation.isPending ? 'Aguarde…' : authMode === 'in' ? 'Entrar' : 'Criar conta'}
+                </button>
+              </form>
+              <p className="lc-auth-switch">
+                {authMode === 'in' ? 'Não tem conta? ' : 'Já tem conta? '}
+                <button className="lc-auth-link" type="button" onClick={() => changeAuthMode(authMode === 'in' ? 'up' : 'in')} data-testid="button-switch-auth-mode">
+                  {authMode === 'in' ? 'Criar conta' : 'Entrar'}
+                </button>
+              </p>
+            </>
+          )}
         </div>
       </dialog>
     </main>
