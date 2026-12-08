@@ -5,6 +5,9 @@
   "scripts": {
     "dev": "npm run dev --workspace=@workspace/api-server",
     "build": "npm run typecheck && npm run build --workspace=@workspace/lance-cash && npm run build --workspace=@workspace/api-server",
+    "vercel-build": "node ./scripts/setup-vercel.mjs && npm run build --workspace=@workspace/lance-cash",
+    "config:vercel": "node ./scripts/setup-vercel.mjs",
+    "db:push": "npm run push --workspace=@workspace/db",
     "start": "npm run start --workspace=@workspace/api-server",
     "typecheck:libs": "tsc --build",
     "typecheck": "npm run typecheck:libs && npm run typecheck --workspaces --if-present"

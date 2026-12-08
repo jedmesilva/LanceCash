@@ -1,52 +1,52 @@
-# Deploying Lance Cash to Vercel and Railway
+# Guia de Deploy: Lance Cash (Vercel + Railway)
 
-This workspace is a pnpm monorepo. Set the repository root (`.`) as the root
-directory in both platforms. The Vercel build serves the Vite app and forwards
-`/api/*` through Vercel to Railway, keeping account cookies first-party.
-Auction updates use a direct secure WebSocket connection to Railway.
+Este repositório é um monorepo com suporte a workspaces nativos. Em ambas as plataformas, mantenha o diretório raiz (`.`).
 
-## Railway API
+---
 
-1. Create or select a Railway project. Keep its service root directory at the
-   repository root.
-2. Link the project with the Railway CLI, then run `railway config plan` from
-   the repository root. Review the plan before applying it;
-   `.railway/railway.ts` configures the API build, start command, health check,
-   and production mode. If the plan proposes creating or replacing resources
-   you do not intend to change, stop and reconcile the Railway service before
-   applying.
-3. After the API service exists, connect this repository as its source in
-   Railway's service settings. The IaC file deliberately leaves the repository
-   owner and name unspecified.
-4. Add these variables to the API service in Railway:
-   - `DATABASE_URL`: the PostgreSQL connection string used by the app.
-   - `SESSION_SECRET`: a long, random secret; keep it only in Railway's
-     environment-variable settings.
-   - `CORS_ALLOWED_ORIGINS`: comma-separated exact browser origins, such as
-     `https://your-project.vercel.app`. Include any Vercel preview or custom
-     domains that should be allowed to open the live-auction WebSocket.
-5. Generate a public Railway domain for the API. Railway supplies `PORT`.
-   The health check is `/api/healthz`.
+## 1. Servidor / API no Railway (Faça Primeiro)
 
-The Railway IaC file intentionally does not declare a GitHub repository source
-or database resource. Connect the repository and use the existing PostgreSQL
-provider rather than provisioning or migrating a database as part of this setup.
+O Railway hospeda a API Node.js/Express, o banco de dados PostgreSQL e o servidor WebSocket em tempo real.
 
-## Vercel frontend
+### Passos:
+1. No Railway, crie um novo projeto e conecte este repositório do GitHub (Root Directory: `.`).
+2. Adicione um serviço de banco de dados **PostgreSQL** no mesmo projeto do Railway (ou utilize um banco PostgreSQL externo, ex: Supabase ou Neon).
+3. No serviço da API no Railway, configure as seguintes variáveis de ambiente:
+   - `DATABASE_URL`: String de conexão fornecida pelo banco de dados PostgreSQL.
+   - `SESSION_SECRET`: Uma string aleatória longa e segura (mínimo de 32 caracteres).
+   - `NODE_ENV`: `production`
+   - *(Nota: a variável `PORT` é injetada automaticamente pelo Railway, não precisa definir manualmente).*
+4. Em **Settings -> Networking**, clique em **Generate Domain** para gerar o domínio público da sua API (ex: `https://lance-cash-production.up.railway.app`).
+5. *(Opcional)* Para criar/atualizar as tabelas do banco automaticamente caso use um banco novo:
+   ```bash
+   DATABASE_URL="sua_string_de_conexao" npm run db:push
+   ```
+6. O healthcheck do serviço no Railway está configurado em `/api/healthz`.
 
-1. Import the same repository in Vercel and set the root directory to `.`.
-2. Add these variables for every Vercel environment you intend to deploy:
-   - `RAILWAY_API_URL`: Railway's public HTTPS origin only, for example
-     `https://your-api.up.railway.app` (no `/api` suffix).
-   - `VITE_AUCTION_WS_URL`: the matching secure WebSocket URL, for example
-     `wss://your-api.up.railway.app/ws`.
-3. Deploy. `vercel.mjs` runs the Vite build, publishes
-   `artifacts/lance-cash/dist/public`, rewrites `/api/*` to Railway, and falls
-   back to `index.html` for frontend routes.
-4. After the Vercel production domain is known, add it to
-   `CORS_ALLOWED_ORIGINS` in Railway and redeploy the API. Include a preview
-   origin only if that preview should receive live updates.
+---
 
-Do not put database credentials or `SESSION_SECRET` in Vercel. REST and auth
-requests stay on the Vercel origin through the rewrite; only the public,
-read-only auction WebSocket connects directly to Railway.
+## 2. Frontend na Vercel
+
+A Vercel hospeda a Single Page Application (SPA) em Vite + React e encaminha as requisições `/api/*` via proxy reverso para o Railway, mantendo os cookies de autenticação no mesmo domínio e evitando bloqueios de navegadores.
+
+### Passos:
+1. Importe o repositório na Vercel com **Root Directory**: `.` (a raiz do projeto).
+2. O arquivo `vercel.json` na raiz já está configurado com `outputDirectory: artifacts/lance-cash/dist/public` e regras de rewrite.
+3. Configure as variáveis de ambiente no projeto da Vercel:
+   - `RAILWAY_API_URL`: A URL HTTPS pública da sua API no Railway (ex: `https://lance-cash-production.up.railway.app` sem barra no final).
+   - `VITE_AUCTION_WS_URL`: A URL WebSocket segura direta da sua API (ex: `wss://lance-cash-production.up.railway.app/ws`).
+4. Se preferir atualizar o `vercel.json` diretamente antes do deploy:
+   ```bash
+   npm run config:vercel https://lance-cash-production.up.railway.app
+   ```
+5. Faça o Deploy na Vercel. Copie a URL gerada (ex: `https://lance-cash.vercel.app`).
+
+---
+
+## 3. Conectar a Vercel ao Railway (Passo Final)
+
+Para que a conexão de WebSocket em tempo real seja aceita com segurança pelo Railway:
+1. Acesse o serviço da API no Railway -> **Variables**.
+2. Adicione ou atualize a variável:
+   - `CORS_ALLOWED_ORIGINS`: `https://lance-cash.vercel.app` (sua URL da Vercel, sem barra no final. Se tiver domínios customizados ou de preview, separe por vírgula).
+3. O Railway reiniciará automaticamente o serviço com a nova permissão e o sistema estará 100% operacional em tempo real.

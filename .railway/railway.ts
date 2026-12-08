@@ -3,8 +3,8 @@ import { defineRailway, project, service } from "railway/iac";
 export default defineRailway((context) => {
   const api = service("Lance Cash API", {
     build:
-      "pnpm run typecheck:libs && pnpm --filter @workspace/api-server run typecheck && pnpm --filter @workspace/api-server run build",
-    start: "pnpm --filter @workspace/api-server run start",
+      "npm run typecheck:libs && npm run typecheck --workspace=@workspace/api-server && npm run build --workspace=@workspace/api-server",
+    start: "npm run start --workspace=@workspace/api-server",
     healthcheck: "/api/healthz",
     healthcheckTimeout: 120,
     env: {
