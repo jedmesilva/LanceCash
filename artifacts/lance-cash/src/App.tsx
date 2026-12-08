@@ -1372,7 +1372,7 @@ function LanceCash() {
                   ? 'Dê um lance agora para retomar a liderança'
                   : 'Dê um lance agora para assumir a liderança'
     : visibleIsUpcoming || visibleIndex > currentIndex
-      ? 'A disputa começa quando a anterior se encerrar'
+      ? 'A disputa ainda não começou'
       : visibleIsEnded && visibleAuction.leader === 'Você'
         ? 'Parabéns! Você venceu esta disputa'
         : 'Esta disputa já foi encerrada';
