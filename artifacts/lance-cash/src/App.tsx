@@ -709,9 +709,31 @@ function LanceCash() {
     if (previousId !== state.currentAuctionId) {
       const previousIndex = auctions.findIndex((auction) => auction.id === previousId);
       initializedAuctionRef.current = state.currentAuctionId;
-      if (visibleIndex === previousIndex) {
-        setVisibleIndex(currentIndex);
-        setOffsetScroll(currentIndex);
+      if (previousIndex >= 0) {
+        const isCurrentVisible = slidesRef.current
+          ? Math.round(slidesRef.current.scrollLeft / slidesRef.current.clientWidth) === previousIndex
+          : visibleIndex === previousIndex;
+
+        if (isCurrentVisible) {
+          const timer = window.setTimeout(() => {
+            auctionScrollTargetRef.current = { auctionId: state.currentAuctionId, behavior: 'smooth' };
+            const element = slidesRef.current;
+            if (element) {
+              const newTargetIndex = auctions.findIndex((auction) => auction.id === state.currentAuctionId);
+              if (newTargetIndex >= 0) {
+                auctionScrollTargetRef.current = null;
+                pendingAuctionAnchorRef.current = null;
+                element.scrollTo({
+                  left: newTargetIndex * element.clientWidth,
+                  behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+                });
+                setVisibleIndex(newTargetIndex);
+              }
+            }
+          }, 1100);
+        } else {
+          setVisibleIndex(currentIndex);
+        }
       }
     }
   }, [state?.currentAuctionId, currentIndex, visibleIndex, auctions]);
